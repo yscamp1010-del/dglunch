@@ -8,10 +8,10 @@ st.set_page_config(
     layout="centered"
 )
 
-# 2. 으스스한 밤의 무덤 배경 & 10초 미활동 시 무서운 사람 출몰 스타일(CSS)
-st.markdown("""
+# 2. 10초 타이머, 공포 배경음, 묘지 배경 오버레이 및 탈출 퀴즈 시스템 (HTML + CSS + JS)
+spooky_system_html = """
 <style>
-/* 10초 카운트다운 게이지 바 스타일 */
+/* 상단 10초 카운트다운 타이머 게이지 */
 .timer-container {
     width: 100%;
     background-color: #2b2b2b;
@@ -20,89 +20,265 @@ st.markdown("""
     margin-bottom: 20px;
     overflow: hidden;
 }
-.timer-bar {
+#timer-bar {
     height: 100%;
     width: 100%;
     background: linear-gradient(90deg, #ff4b4b, #8b0000);
-    animation: countdown 10s linear forwards;
-}
-@keyframes countdown {
-    from { width: 100%; }
-    to { width: 0%; }
+    transition: width 0.1s linear;
 }
 
-/* 10초 동안 투표가 없을 때 서서히/갑자기 나타나는 묘지 오버레이 */
-@keyframes summonGhost {
-    0%, 99.5% {
-        opacity: 0;
-        visibility: hidden;
-        pointer-events: none;
-    }
-    100% {
-        opacity: 1;
-        visibility: visible;
-        pointer-events: all;
-    }
-}
-
-/* 밤의 무덤 배경 오버레이 */
-.graveyard-overlay {
+/* 밤의 무덤 배경 오버레이 (초기에는 숨김) */
+#graveyard-overlay {
+    display: none;
     position: fixed;
     top: 0;
     left: 0;
     width: 100vw;
     height: 100vh;
     z-index: 999999;
-    /* 어두운 밤안개 낀 묘지 배경 이미지 */
-    background: radial-gradient(circle, rgba(10, 0, 0, 0.75) 0%, rgba(0, 0, 0, 0.95) 100%),
+    background: radial-gradient(circle, rgba(15, 0, 0, 0.8) 0%, rgba(0, 0, 0, 0.98) 100%),
                 url('https://images.unsplash.com/photo-1509198397868-475647b2a1e5?auto=format&fit=crop&w=1600&q=80') center/cover no-repeat;
-    display: flex;
     flex-direction: column;
     justify-content: center;
     align-items: center;
     text-align: center;
-    animation: summonGhost 10s forwards;
-    cursor: pointer;
+    color: #fff;
+    padding: 20px;
+    box-sizing: border-box;
 }
 
-/* 무서운 사람/귀신 흔들림 애니메이션 */
-.spooky-entity {
-    animation: spookyJitter 0.3s infinite alternate;
+/* 귀신 흔들림 애니메이션 */
+.ghost-figure {
+    font-size: 85px;
+    animation: spookyJitter 0.25s infinite alternate;
 }
 @keyframes spookyJitter {
-    0% { transform: scale(1) translate(-3px, 2px) rotate(-2deg); filter: drop-shadow(0 0 20px #ff0000); }
-    100% { transform: scale(1.1) translate(3px, -2px) rotate(2deg); filter: drop-shadow(0 0 60px #ff0000); }
+    0% { transform: scale(1) translate(-4px, 3px) rotate(-3deg); filter: drop-shadow(0 0 25px #ff0000); }
+    100% { transform: scale(1.15) translate(4px, -3px) rotate(3deg); filter: drop-shadow(0 0 60px #ff0000); }
+}
+
+/* 퀴즈 박스 스타일 */
+.quiz-box {
+    background: rgba(0, 0, 0, 0.85);
+    border: 2px solid #ff3333;
+    border-radius: 12px;
+    padding: 22px;
+    max-width: 450px;
+    width: 90%;
+    margin-top: 15px;
+    box-shadow: 0 0 30px rgba(255, 0, 0, 0.4);
+}
+
+.quiz-input {
+    width: 75%;
+    padding: 10px;
+    font-size: 16px;
+    border-radius: 6px;
+    border: 1px solid #777;
+    margin-bottom: 12px;
+    text-align: center;
+    color: #222;
+}
+
+.action-btn {
+    padding: 10px 18px;
+    font-size: 16px;
+    font-weight: bold;
+    border: none;
+    border-radius: 6px;
+    cursor: pointer;
+    background-color: #ff3333;
+    color: white;
+    transition: background 0.2s;
+}
+.action-btn:hover {
+    background-color: #cc0000;
+}
+
+/* 퀴즈를 맞히면 나타나는 성불/탈출 버튼 */
+#escape-btn {
+    display: none;
+    margin-top: 18px;
+    padding: 14px 24px;
+    font-size: 18px;
+    font-weight: bold;
+    background: linear-gradient(45deg, #00b09b, #96c93d);
+    color: white;
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+    box-shadow: 0 0 20px #00ffcc;
+    animation: pulse 1s infinite alternate;
+}
+@keyframes pulse {
+    0% { transform: scale(1); }
+    100% { transform: scale(1.06); }
 }
 </style>
 
-<!-- 10초 후 출몰하는 무덤 배경과 무서운 인물 (화면 아무 곳이나 클릭하면 닫힘) -->
-<div class="graveyard-overlay" onclick="this.style.display='none';">
-    <div class="spooky-entity">
-        <img src="https://images.unsplash.com/photo-1509248961158-e54f6934749c?auto=format&fit=crop&w=400&q=80" 
-             style="width: 200px; height: 200px; object-fit: cover; border-radius: 50%; border: 4px solid #ff1a1a;"
-             onerror="this.style.display='none';">
-        <div style="font-size: 100px; text-shadow: 0 0 30px red;">🧟‍♂️💀</div>
-    </div>
-    <h1 style="color: #ff1a1a; font-size: 38px; font-weight: 900; text-shadow: 0 0 15px black; margin-top: 10px;">
-        "왜... 10초 동안 투표를 안 하지...?"
+<!-- 공포 묘지 오버레이 화면 -->
+<div id="graveyard-overlay">
+    <div class="ghost-figure">🧟‍♂️👻</div>
+    <h1 style="color: #ff2222; font-size: 32px; font-weight: 900; margin: 10px 0; text-shadow: 0 0 15px black;">
+        "10초 동안 투표를 멈추다니... 굶주린 귀신이 깨어났다!"
     </h1>
-    <p style="color: #f0f0f0; font-size: 19px; text-shadow: 0 0 8px black; line-height: 1.5;">
-        음산한 밤의 묘지에서 굶주린 귀신이 깨어났습니다!<br>
-        <span style="color: #ff7777; font-size: 15px;">(화면을 클릭하거나 아래 투표 버튼을 누르면 사라집니다!)</span>
+    <p style="color: #ddd; font-size: 16px; margin-bottom: 10px;">
+        귀신의 저주를 풀고 탈출하려면 수수께끼를 맞혀야 합니다.
     </p>
-</div>
-""", unsafe_allow_html=True)
 
-# 3. 앱 제목 및 상단 경고 게이지 표시
+    <!-- 유령의 퀴즈 박스 -->
+    <div class="quiz-box">
+        <p style="color: #ffcc00; font-size: 17px; font-weight: bold; margin-bottom: 10px;">
+            📜 [유령의 수수께끼]<br>
+            "오늘 점심 메뉴 중 달콤한 꿀이 가득 들어있는 간식의 이름은?"<br>
+            <span style="font-size: 13px; color: #bbb;">(초성 힌트: ㄲㅎㄸ)</span>
+        </p>
+        <input type="text" id="ghost-input" class="quiz-input" placeholder="정답을 입력하세요">
+        <br>
+        <button class="action-btn" onclick="checkGhostAnswer()">수수께끼 풀기</button>
+        <div id="quiz-feedback" style="margin-top: 10px; font-weight: bold; font-size: 15px;"></div>
+
+        <!-- 정답 맞출 시 드러나는 탈출 버튼 -->
+        <button id="escape-btn" onclick="escapeToLunch()">
+            ✨ 유령을 성불시키고 투표하러 가기 🚪
+        </button>
+    </div>
+</div>
+
+<script>
+// --- [1] 공포 배경음 시스템 (Web Audio API 음향 합성) ---
+let audioCtx = null;
+let osc1, osc2, lfo, horrorGain;
+
+function startHorrorSound() {
+    try {
+        if (!audioCtx) {
+            audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        }
+        if (audioCtx.state === 'suspended') {
+            audioCtx.resume();
+        }
+        
+        // 으스스한 저음 불협화음 드론 생성
+        osc1 = audioCtx.createOscillator();
+        osc2 = audioCtx.createOscillator();
+        lfo = audioCtx.createOscillator();
+        const lfoGain = audioCtx.createGain();
+        horrorGain = audioCtx.createGain();
+
+        osc1.type = 'sawtooth';
+        osc1.frequency.setValueAtTime(55, audioCtx.currentTime); // 낮은 라(A)음
+
+        osc2.type = 'sine';
+        osc2.frequency.setValueAtTime(58.5, audioCtx.currentTime); // 긴장감을 주는 떨림
+
+        // 음이 미세하게 흔들리도록 LFO 연결
+        lfo.frequency.setValueAtTime(0.4, audioCtx.currentTime);
+        lfoGain.gain.setValueAtTime(5, audioCtx.currentTime);
+        lfo.connect(osc1.frequency);
+
+        // 어둡고 묵직한 공포 음향 필터
+        const filter = audioCtx.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(260, audioCtx.currentTime);
+
+        horrorGain.gain.setValueAtTime(0.28, audioCtx.currentTime);
+
+        osc1.connect(filter);
+        osc2.connect(filter);
+        filter.connect(horrorGain);
+        horrorGain.connect(audioCtx.destination);
+
+        osc1.start();
+        osc2.start();
+        lfo.start();
+    } catch(e) {
+        console.log("Audio Error:", e);
+    }
+}
+
+function stopHorrorSound() {
+    try {
+        if (horrorGain && audioCtx) {
+            horrorGain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + 0.3);
+            setTimeout(() => {
+                if (audioCtx) audioCtx.suspend();
+            }, 300);
+        }
+    } catch(e) {}
+}
+
+// --- [2] 10초 타이머 & 유령 소환 로직 ---
+let timeLeft = 10.0;
+const totalTime = 10.0;
+let isGhostActive = false;
+
+const timerInterval = setInterval(() => {
+    if (isGhostActive) return;
+    
+    timeLeft -= 0.1;
+    const bar = document.getElementById("timer-bar");
+    if (bar) {
+        const percent = Math.max(0, (timeLeft / totalTime) * 100);
+        bar.style.width = percent + "%";
+    }
+
+    if (timeLeft <= 0) {
+        isGhostActive = true;
+        // 유령 및 묘지 화면 표시
+        const overlay = document.getElementById("graveyard-overlay");
+        if (overlay) overlay.style.display = "flex";
+        // 무서운 배경음 재생!
+        startHorrorSound();
+    }
+}, 100);
+
+// --- [3] 퀴즈 확인 및 성불 탈출 로직 ---
+function checkGhostAnswer() {
+    const input = document.getElementById("ghost-input").value.trim();
+    const feedback = document.getElementById("quiz-feedback");
+    const escapeBtn = document.getElementById("escape-btn");
+
+    // 정답: 꿀호떡
+    if (input === "꿀호떡") {
+        feedback.style.color = "#00ffcc";
+        feedback.innerHTML = "‘꿀호떡’이라니... 맛있겠다... 저주가 풀린다! 🚪";
+        escapeBtn.style.display = "inline-block"; // 탈출 버튼 등장!
+    } else {
+        feedback.style.color = "#ff4444";
+        feedback.innerHTML = "틀렸다...! 영원히 묘지에 갇히리라... 다시 생각해보아라!";
+    }
+}
+
+function escapeToLunch() {
+    // 1. 공포 배경음 종료
+    stopHorrorSound();
+    // 2. 오버레이 숨기기
+    const overlay = document.getElementById("graveyard-overlay");
+    if (overlay) overlay.style.display = "none";
+    // 3. 상태 리셋 및 타이머 10초로 재시작
+    document.getElementById("ghost-input").value = "";
+    document.getElementById("quiz-feedback").innerHTML = "";
+    document.getElementById("escape-btn").style.display = "none";
+    timeLeft = 10.0;
+    isGhostActive = false;
+}
+</script>
+"""
+
+# HTML/CSS/JS 코드 주입
+st.markdown(spooky_system_html, unsafe_allow_html=True)
+
+# 3. 앱 타이틀 및 헤더 표시
 st.title("🍱 두근두근 급식실")
 st.subheader("📅 12월 3일(목) 점심 메뉴")
 st.write("가장 먹고 싶은 메뉴에 하트를 눌러주세요! 1등 메뉴에는 👑 왕관이 씌워집니다.")
+st.caption("⚠️ **경고:** 10초 동안 투표하지 않으면 밤의 묘지에서 유령이 나타나 배경음과 함께 수수께끼를 냅니다!")
 
-# 10초 타이머 경고 바
-st.caption("⚠️ **경고:** 10초 동안 투표를 하지 않으면 음산한 밤의 묘지에서 무서운 존재가 나타납니다!")
+# 카운트다운 게이지 UI
 st.markdown("""
 <div class="timer-container">
-    <div class="timer-bar"></div>
+    <div id="timer-bar"></div>
 </div>
 """, unsafe_allow_html=True)
 
@@ -128,10 +304,10 @@ for menu in menu_list:
     if heart_key not in st.session_state:
         st.session_state[heart_key] = 0
     if order_key not in st.session_state:
-        st.session_state[order_key] = float('inf')  # 초기값: 순번에서 가장 뒤로 밀리도록 무한대 설정
+        st.session_state[order_key] = float('inf')  # 동점 비교 시 우선순위 뒤로 설정
 
-# 6. 👑 단독 1등 메뉴 판별 알고리즘 (동점 시 먼저 클릭된 메뉴만 선정)
-# 1순위: 하트 수 내림차순 (-하트 수)
+# 6. 👑 단독 1등 메뉴 판별 알고리즘
+# 1순위: 하트 수 내림차순 (-하트)
 # 2순위: 먼저 달성한 클릭 순번 오름차순 (order)
 best_menu = min(
     menu_list, 
@@ -147,7 +323,7 @@ for menu in menu_list:
     order_key = f"order_{menu}"
     current_hearts = st.session_state[heart_key]
     
-    # 1표 이상이고, 동점자 중 가장 먼저 도달한 단독 1등에게만 👑 표시
+    # 1표 이상이고, 동점자 중 가장 먼저 클릭된 1등에게만 👑 표시
     if current_hearts > 0 and menu == best_menu:
         display_name = f"👑 {menu}"
     else:
@@ -159,18 +335,18 @@ for menu in menu_list:
         st.markdown(f"#### {display_name}")
         
     with col2:
-        # 버튼을 누르면: 순번 증가 + 하트 수 증가 + 10초 타이머 자동 리셋!
+        # 투표 버튼 클릭 시: 순번 증가 + 하트 증가 + 화면 새로고침(타이머 리셋)
         if st.button(f"❤️ {current_hearts}", key=f"btn_{menu}"):
             st.session_state["global_click_order"] += 1
             st.session_state[heart_key] += 1
             st.session_state[order_key] = st.session_state["global_click_order"]
             st.rerun()
 
-    st.write("")  # 간격 띄우기
+    st.write("")
 
 st.divider()
 
-# 8. 🎮 보너스 미니게임: 초성 퀴즈
+# 8. 🎮 보너스 미니게임: 오늘의 급식 초성 퀴즈
 st.markdown("### 🎮 급식 미니게임: 초성 퀴즈를 풀어라!")
 st.write("오늘 메뉴 중 하나의 초성이 출제됩니다. 어떤 메뉴인지 맞혀보세요!")
 
@@ -199,10 +375,10 @@ col_game1, col_game2 = st.columns([1, 1])
 with col_game1:
     if st.button("정답 확인하기"):
         if user_answer.strip() == correct_answer:
-            st.success(f"정답입니다! 🎉 맛있는 **{correct_answer}** 획득!")
+            st.success(f"정답입니다! 🎉 맛있는 **{correct_answer}** 완성!")
             st.balloons()
         else:
-            st.error("아쉬워요! 다시 한 번 맞춰보세요. 🤔")
+            st.error("아쉬워요! 다시 한 번 생각해보세요. 🤔")
 
 with col_game2:
     if st.button("다른 문제 풀기 🔄"):
