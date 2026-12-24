@@ -1,3 +1,5 @@
+
+──── 지금 내 index.html ────
 <!DOCTYPE html>
 <html lang="ko">
 <head>
@@ -17,7 +19,7 @@
 
   <script>
     // 구글 시트 웹 앱 주소 (이 파일은 누구나 볼 수 있으니 이름이나 학번은 저장하지 않는다)
-    const SHEET_URL = "https://script.google.com/macros/s/AKfycbwwH4wRY7tq4AVJ6ou98mSR0kEzadftLXoSdIBaS7FapE4QZmpV5eZ1mGDe5Fb8IcrF/exec";
+    const SHEET_URL = "https://script.google.com/macros/s/AKfycbxpWlOsMkrf8vrtsgULM2ktU785_jjgmyVtPRtcEPiBupQMfLLOUgQqMXV7FVWcs6ND/exec";
 
     // 시트와 주고받는 함수. 연결하지 못하면 화면 맨 위에 빨간 글씨로 알려 준다
     //   저장: await callSheet({ date: 급식 날짜 여덟 자리, menu: 메뉴 이름 })
@@ -67,9 +69,9 @@
       return day === ymd(new Date()) ? `오늘(${date}) 점심입니다.` : `오늘은 급식이 없어 최근 급식(${date})을 보여 줍니다.`;
     }
 
-    let hearts = {};   // 시트에서 받아 온 메뉴별 하트 수
+    const hearts = {};   // 메뉴별 하트 수 (새로고침하면 사라진다)
 
-    function draw(day, menus) {
+    function draw(menus) {
       const box = document.getElementById("menus");
       box.innerHTML = "";
       for (const menu of menus) {
@@ -78,29 +80,17 @@
         row.innerHTML = `<span>${menu}</span>`;
         const button = document.createElement("button");
         button.textContent = `❤️ ${hearts[menu] || 0}`;
-        button.onclick = async () => {
-          const saved = await callSheet({ date: day, menu: menu });
-          if (!saved.ok) return;
-          // 저장 응답에 counts가 포함되어 있으면 바로 쓰고, 없으면 다시 읽어 온다
-          const latest = Object.keys(saved.counts).length ? saved : await callSheet({ date: day });
-          if (latest.ok) {
-            hearts = latest.counts;
-            draw(day, menus);
-          }
-        };
+        button.onclick = () => { hearts[menu] = (hearts[menu] || 0) + 1; draw(menus); };
         row.append(button);
         box.append(row);
       }
     }
 
-    getMeal().then(async meal => {
+    getMeal().then(meal => {
       const info = document.getElementById("info");
       if (!meal) { info.textContent = "급식을 찾지 못했습니다."; return; }
-      info.textContent = label(meal.day) + " 하트 수를 불러오는 중…";
-      const data = await callSheet({ date: meal.day });
-      hearts = data.counts;
       info.textContent = label(meal.day) + " 좋아하는 메뉴에 하트를 눌러 주세요.";
-      draw(meal.day, meal.menus);
+      draw(meal.menus);
     }).catch(() => { document.getElementById("info").textContent = "나이스에 연결하지 못했습니다. 잠시 뒤 새로고침하세요."; });
   </script>
 </body>
