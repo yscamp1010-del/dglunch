@@ -1,9 +1,3 @@
-아래 index.html을 고쳐서, 하트가 구글 시트에 저장되게 해 줘.
-- 하트를 누르면 저장하고, 버튼에는 시트에 저장된 하트 수를 보여 줘.
-- 시트와 주고받는 callSheet 함수는 코드에 이미 있어. 고치지 말고 그대로 써 줘.
-- index.html 파일 하나로, 외부 라이브러리 없이 전체 코드를 한 번에 줘.
-
-──── 지금 내 index.html ────
 <!DOCTYPE html>
 <html lang="ko">
 <head>
@@ -73,9 +67,9 @@
       return day === ymd(new Date()) ? `오늘(${date}) 점심입니다.` : `오늘은 급식이 없어 최근 급식(${date})을 보여 줍니다.`;
     }
 
-    const hearts = {};   // 메뉴별 하트 수 (새로고침하면 사라진다)
+    let hearts = {};   // 구글 시트에서 읽어 온 메뉴별 하트 수
 
-    function draw(menus) {
+    function draw(day, menus) {
       const box = document.getElementById("menus");
       box.innerHTML = "";
       for (const menu of menus) {
@@ -84,17 +78,24 @@
         row.innerHTML = `<span>${menu}</span>`;
         const button = document.createElement("button");
         button.textContent = `❤️ ${hearts[menu] || 0}`;
-        button.onclick = () => { hearts[menu] = (hearts[menu] || 0) + 1; draw(menus); };
+        button.onclick = async () => {
+          const result = await callSheet({ date: day, menu });
+          if (!result.ok) return;
+          // 저장 응답에 counts가 있으면 바로 쓰고, 없으면 시트에서 다시 읽어 온다
+          hearts = Object.keys(result.counts).length ? result.counts : (await callSheet({ date: day })).counts;
+          draw(day, menus);
+        };
         row.append(button);
         box.append(row);
       }
     }
 
-    getMeal().then(meal => {
+    getMeal().then(async meal => {
       const info = document.getElementById("info");
       if (!meal) { info.textContent = "급식을 찾지 못했습니다."; return; }
       info.textContent = label(meal.day) + " 좋아하는 메뉴에 하트를 눌러 주세요.";
-      draw(meal.menus);
+      hearts = (await callSheet({ date: meal.day })).counts;
+      draw(meal.day, meal.menus);
     }).catch(() => { document.getElementById("info").textContent = "나이스에 연결하지 못했습니다. 잠시 뒤 새로고침하세요."; });
   </script>
 </body>
