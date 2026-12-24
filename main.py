@@ -1,5 +1,4 @@
 
-──── 지금 내 index.html ────
 <!DOCTYPE html>
 <html lang="ko">
 <head>
